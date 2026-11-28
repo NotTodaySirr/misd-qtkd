@@ -1,0 +1,27 @@
+@HostAddress = http://localhost:5280
+@SeededContractId = 33333333-3333-3333-3333-333333333333
+@MissingContractId = 99999999-9999-9999-9999-999999999999
+
+### 1. List all customers (200 OK)
+GET {{HostAddress}}/api/customers
+Accept: application/json
+
+### 2. List all contracts (200 OK)
+GET {{HostAddress}}/api/contracts
+Accept: application/json
+
+### 3. Get seeded contract by ID (200 OK)
+GET {{HostAddress}}/api/contracts/{{SeededContractId}}
+Accept: application/json
+
+### 4. Get missing contract by ID (404 Not Found - RFC 7807 ProblemDetails)
+GET {{HostAddress}}/api/contracts/{{MissingContractId}}
+Accept: application/json
+
+### 5. List all price lists with items (200 OK)
+GET {{HostAddress}}/api/pricelists
+Accept: application/json
+
+### 6. OpenAPI / Swagger JSON document (200 OK)
+GET {{HostAddress}}/swagger/v1/swagger.json
+Accept: application/json

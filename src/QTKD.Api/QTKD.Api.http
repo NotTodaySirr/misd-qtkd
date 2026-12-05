@@ -25,3 +25,85 @@ Accept: application/json
 ### 6. OpenAPI / Swagger JSON document (200 OK)
 GET {{HostAddress}}/swagger/v1/swagger.json
 Accept: application/json
+
+### TH6 1. Create a customer (201 Created)
+# @name th6Customer
+POST {{HostAddress}}/api/customers
+Content-Type: application/json
+
+{
+  "name": "Công ty Minh Phát (TH6 demo)",
+  "address": "123 Nguyễn Văn Linh, TP.HCM"
+}
+
+### TH6 2. Save an incomplete contract (201 Created, Draft)
+# @name th6Draft
+POST {{HostAddress}}/api/contracts
+Content-Type: application/json
+
+{
+  "customerId": "{{th6Customer.response.body.$.id}}"
+}
+
+### TH6 3. Submit the incomplete draft (400, CTR-02)
+# @name th6IncompleteSubmit
+POST {{HostAddress}}/api/contracts/{{th6Draft.response.body.$.id}}/submit
+Accept: application/json
+
+### TH6 4. Read the unchanged draft (200, Draft)
+# @name th6UnchangedDraft
+GET {{HostAddress}}/api/contracts/{{th6Draft.response.body.$.id}}
+Accept: application/json
+
+### TH6 5. Complete the contract (200, Draft)
+# @name th6CompleteDraft
+PUT {{HostAddress}}/api/contracts/{{th6Draft.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "customerId": "{{th6Customer.response.body.$.id}}",
+  "startDate": "2027-01-01",
+  "endDate": "2027-12-31",
+  "value": 500000000,
+  "paymentTerms": "Thanh toán trong vòng 30 ngày",
+  "serviceTerms": "Dịch vụ lưu kho",
+  "attachmentRef": "docs/minh-phat-th6-draft.pdf"
+}
+
+### TH6 6. Submit again after the edit (200, PendingApproval)
+# @name th6SuccessfulSubmit
+POST {{HostAddress}}/api/contracts/{{th6Draft.response.body.$.id}}/submit
+Accept: application/json
+
+### TH6 7. Try a duplicate submission (409 Conflict)
+# @name th6DuplicateSubmit
+POST {{HostAddress}}/api/contracts/{{th6Draft.response.body.$.id}}/submit
+Accept: application/json
+
+### TH6 Pricing 1. Create a price list (201 Created)
+# @name th6PriceList
+POST {{HostAddress}}/api/pricelists
+Content-Type: application/json
+
+{
+  "name": "Bảng giá lưu kho (TH6 demo)",
+  "effectiveDate": "2027-01-01",
+  "expiryDate": "2027-12-31"
+}
+
+### TH6 Pricing 2. Add an item to the price list (201 Created)
+# @name th6PriceItem
+POST {{HostAddress}}/api/pricelists/{{th6PriceList.response.body.$.id}}/items
+Content-Type: application/json
+
+{
+  "serviceCode": "SVC-STORE-DAY",
+  "serviceName": "Lưu kho",
+  "unit": "Ngày/Container",
+  "unitPrice": 250000
+}
+
+### TH6 Pricing 3. Read back the list and its items (200 OK)
+# @name th6PriceListReadback
+GET {{HostAddress}}/api/pricelists/{{th6PriceList.response.body.$.id}}
+Accept: application/json

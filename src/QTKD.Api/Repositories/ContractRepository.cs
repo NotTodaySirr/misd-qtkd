@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using QTKD.Api.Data;
 using QTKD.Api.Entities;
 
@@ -22,4 +23,25 @@ public sealed class ContractRepository(QtkdDbContext dbContext) : IContractRepos
             .Include(c => c.Customer)
             .FirstOrDefaultAsync(c => c.Id == id, ct);
     }
+
+    public Task<IDbContextTransaction> BeginWriteTransactionAsync(CancellationToken ct = default) =>
+        dbContext.Database.BeginTransactionAsync(ct);
+
+    public async Task<Contract?> GetForUpdateAsync(Guid id, CancellationToken ct = default)
+    {
+        // Materialize directly so EF can track the locked row without composing over the SQL.
+        var contracts = await dbContext.Contracts
+            .FromSql($"""SELECT * FROM "Contracts" WHERE "Id" = {id} FOR UPDATE""")
+            .ToListAsync(ct);
+        return contracts.SingleOrDefault();
+    }
+
+    public async Task AddAsync(Contract contract, CancellationToken ct = default)
+    {
+        dbContext.Contracts.Add(contract);
+        await SaveChangesAsync(ct);
+    }
+
+    public async Task SaveChangesAsync(CancellationToken ct = default) =>
+        await dbContext.SaveChangesAsync(ct);
 }

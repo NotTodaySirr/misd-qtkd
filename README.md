@@ -4,6 +4,8 @@ Foundation repository for the **QTKD (Quản Trị Kinh Doanh)** subsystem acros
 
 Week 05 establishes the PostgreSQL schema, deterministic seed data, layered read-only ASP.NET Core Web API (`Controllers -> Services -> Repositories -> QtkdDbContext`), RFC 7807 `ProblemDetails` exception handling, and technical documentation.
 
+Week 06 adds customer maintenance, contract drafting and submission (US03), and basic pricing. It uses the Week 05 migration and seed data.
+
 ## Project Structure
 
 ```text
@@ -12,19 +14,19 @@ misd-qtkd/
 ├── docker-compose.yml               # PostgreSQL 17 container (misd-qtkddb)
 ├── .env.example                     # Docker environment template
 ├── docs/
-│   ├── architecture.md              # Architecture, ERD, Phase 1 alignment & assumptions
+│   ├── architecture.md              # Architecture, ERD, and QTKD schema decisions
 │   └── evidence/                    # Submission screenshots / verification artifacts
 ├── tests/                           # Reserved for Week 07 xUnit test projects
 └── src/
     └── QTKD.Api/
         ├── Controllers/             # Customers, Contracts, PriceLists endpoints
-        ├── DTOs/                    # Response contracts
+        ├── DTOs/                    # Request validation and response contracts
         ├── Entities/                # Customer, Contract, PriceList, PriceItem & status enums
         ├── Data/
         │   ├── QtkdDbContext.cs
         │   └── Configurations/      # Fluent API schema & deterministic HasData seeds
         ├── Migrations/              # EF Core database migrations
-        ├── Repositories/            # EF Core read queries
+        ├── Repositories/            # EF Core reads and writes
         ├── Services/                # Domain service layer & DTO mapping
         ├── Exceptions/              # Named domain exceptions
         ├── Middleware/              # GlobalExceptionHandler (RFC 7807 ProblemDetails)
@@ -83,29 +85,49 @@ The API listens on `http://localhost:5280`.
 - Swagger UI: `http://localhost:5280/swagger`
 - OpenAPI JSON: `http://localhost:5280/swagger/v1/swagger.json`
 
-## Available Endpoints (Week 05 Read-Only)
+## Available Endpoints
 
 | Method | Endpoint | Description | Status Codes |
 | --- | --- | --- | --- |
 | `GET` | `/api/customers` | List all customers ordered by `CustomerCode` | `200` |
+| `GET` / `PUT` | `/api/customers/{id}` | Read or update a customer | `200`, `400`, `404`, `409` |
+| `POST` | `/api/customers` | Create an active customer | `201`, `400`, `409` |
 | `GET` | `/api/contracts` | List all contracts ordered by `ContractNo` | `200` |
 | `GET` | `/api/contracts/{id}` | Retrieve a contract by GUID | `200`, `404` |
+| `POST` | `/api/contracts` | Save a draft contract | `201`, `400`, `409` |
+| `PUT` | `/api/contracts/{id}` | Update a draft or returned contract | `200`, `400`, `404`, `409` |
+| `POST` | `/api/contracts/{id}/submit` | Move a complete draft to `PendingApproval` | `200`, `400`, `404`, `409` |
 | `GET` | `/api/pricelists` | List all price lists with ordered service items | `200` |
+| `POST` | `/api/pricelists` | Create a draft price list | `201`, `400` |
+| `GET` | `/api/pricelists/{id}` | Read a price list with its items | `200`, `404` |
+| `GET` / `POST` | `/api/pricelists/{id}/items` | List items or add an item to the list | `200`, `201`, `400`, `404`, `409` |
+| `GET` | `/api/pricelists/{id}/items/{itemId}` | Read an item within its parent list | `200`, `404` |
 
-See [QTKD.Api.http](src/QTKD.Api/QTKD.Api.http) for ready-to-run HTTP test requests, including a `404 Not Found` check returning RFC 7807 `ProblemDetails`.
+Run the named TH6 requests in order using [QTKD.Api.http](src/QTKD.Api/QTKD.Api.http), or follow the same sequence in Swagger. The [TH6 API guide](docs/th6-api.md) includes request and response examples and the US03 rule traceability table.
 
 ## Verify PostgreSQL Schema & Seed Data
 
-If `psql` is not installed on the host, execute queries inside the `misd-qtkddb` container:
+Run this PowerShell block to verify the schema and seed data using `psql` inside the `misd-qtkddb` container. The here-string preserves PostgreSQL's quoted identifiers.
 
 ```powershell
-docker exec misd-qtkddb psql -U postgres -d QtkdDb -c "\dt" -c "\d+ \"Contracts\"" -c "\d+ \"PriceItems\""
-docker exec misd-qtkddb psql -U postgres -d QtkdDb -c "SELECT \"Id\", \"CustomerCode\", \"Name\", \"Status\" FROM \"Customers\";"
-docker exec misd-qtkddb psql -U postgres -d QtkdDb -c "SELECT \"Id\", \"ContractNo\", \"CustomerId\", \"Status\" FROM \"Contracts\";"
-docker exec misd-qtkddb psql -U postgres -d QtkdDb -c "SELECT pl.\"Name\", pi.\"ServiceCode\", pi.\"UnitPrice\" FROM \"PriceLists\" pl JOIN \"PriceItems\" pi ON pl.\"Id\" = pi.\"PriceListId\";"
+@'
+\dt
+\d+ "Contracts"
+\d+ "PriceItems"
+SELECT "Id", "CustomerCode", "Name", "Status" FROM "Customers" ORDER BY "CustomerCode";
+SELECT "Id", "ContractNo", "CustomerId", "Status" FROM "Contracts" ORDER BY "ContractNo";
+SELECT pl."Name", pi."ServiceCode", pi."UnitPrice"
+FROM "PriceLists" pl JOIN "PriceItems" pi ON pl."Id" = pi."PriceListId"
+ORDER BY pl."Name", pi."ServiceCode";
+'@ | docker exec -i misd-qtkddb psql -X -v ON_ERROR_STOP=1 -P pager=off -U postgres -d QtkdDb
 ```
 
 Expected seeded rows:
 - **Customers (2):** `KH-2026-001` (*Công ty Minh Phát*), `KH-2026-002` (*Công ty TNHH Vận Tải Biển Đông*) — both `Active`.
 - **Contracts (1):** `HD-2026-018` (`33333333-3333-3333-3333-333333333333`, `Draft`) linked to `KH-2026-001`.
 - **PriceLists (1) & PriceItems (2):** *Bảng giá dịch vụ logistics Q2/2026* (`Effective`) with `SVC-LOAD-20` (`1,500,000`) and `SVC-STORE-DAY` (`250,000`).
+
+## TH6 Submission Evidence
+
+- [Customer and draft creation, rejected submit, and unchanged PostgreSQL row](docs/evidence/th6-01-submit-rejected.png)
+- [Completed draft, successful submit, and PostgreSQL confirmation](docs/evidence/th6-02-submit-accepted.png)

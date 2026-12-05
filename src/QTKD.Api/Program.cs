@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using QTKD.Api.Data;
@@ -11,7 +12,8 @@ using QTKD.Api.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddControllers()
+builder.Services.AddControllers(options =>
+        options.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider()))
     .AddJsonOptions(options =>
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
@@ -44,7 +46,7 @@ builder.Services.AddSwaggerGen(options =>
     {
         Title = "QTKD Commercial Management API",
         Version = "v1",
-        Description = "Phase 2 (Week 05): QTKD foundation API for Customers, Contracts, and Price Lists"
+        Description = "Phase 2 (Week 06): Customers, contract drafting and submission, and basic pricing"
     });
 
     var xmlFilename = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
